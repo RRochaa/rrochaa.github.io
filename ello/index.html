@@ -24,9 +24,25 @@
 <script>
   // Endereço do aplicativo (implantação do Apps Script)
   var APP = 'https://script.google.com/macros/s/AKfycbxb-7JXYpkqtS0KlI0uuq-ZKUddYGykGecBdzkwsZAxrtIyr9JxLe2AB-6oZPv_C7Fhng/exec';
-  // Repassa a chave do aparelho (?t=...) para o aplicativo, para não precisar entrar de novo
-  var t = new URLSearchParams(location.search).get('t');
-  var src = APP + (t && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(t) ? '?t=' + t : '');
+  // A chave do aparelho fica guardada nesta página (no próprio aparelho) e é repassada ao aplicativo,
+  // para não precisar entrar de novo. Ela não aparece mais no endereço.
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  var ler = function () { try { return localStorage.getItem('ello_chave') || ''; } catch (e) { return ''; } };
+  var gravar = function (v) { try { if (v) localStorage.setItem('ello_chave', v); else localStorage.removeItem('ello_chave'); } catch (e) {} };
+  var daUrl = new URLSearchParams(location.search).get('t') || '';   // ícones antigos ainda trazem a chave no endereço
+  if (!UUID.test(daUrl)) daUrl = '';
+  var t = UUID.test(ler()) ? ler() : daUrl;
+  if (t && !ler()) gravar(t);
+  if (daUrl) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }   // tira a chave do endereço visível
+  // O aplicativo avisa quando a pessoa entra (guarda a chave) ou sai (apaga). Só mensagens vindas do aplicativo são aceitas.
+  window.addEventListener('message', function (e) {
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+    var d = e.data;
+    if (!d || d.ello !== 'chave') return;
+    if (d.t === '') gravar('');
+    else if (typeof d.t === 'string' && UUID.test(d.t)) gravar(d.t);
+  });
+  var src = APP + (t ? '?t=' + t : '');
   var f = document.createElement('iframe');
   f.src = src;
   f.title = 'Ello Bags';
